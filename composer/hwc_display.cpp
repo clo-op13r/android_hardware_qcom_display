@@ -38,6 +38,7 @@
 #include <algorithm>
 #include <iomanip>
 #include <map>
+#include <optional>
 #include <sstream>
 #include <string>
 #include <utility>
@@ -1265,9 +1266,36 @@ HWC3::Error HWCDisplay::GetDisplayAttribute(Config config, HwcAttribute attribut
   return HWC3::Error::None;
 }
 
-HWC3::Error HWCDisplay::GetDisplayConfigurations(std::vector<DisplayConfiguration> *out_configs) {
+bool HWCDisplay::IsArrVrrEnabled() const {
+  if (type_ != kBuiltIn || !is_cmd_mode_) {
+    return false;
+  }
+  int enable_arr_vrr = 0;
+  HWCDebugHandler::Get()->GetProperty("vendor.display.enable_arr_vrr", &enable_arr_vrr);
+  return enable_arr_vrr == 1;
+}
+
+HWC3::Error HWCDisplay::NotifyExpectedPresent(int64_t expected_present_time_ns,
+                                              int32_t frame_interval_ns) {
+  (void)expected_present_time_ns;
+  (void)frame_interval_ns;
+  return IsArrVrrEnabled() ? HWC3::Error::None : HWC3::Error::Unsupported;
+}
+
+HWC3::Error HWCDisplay::GetDisplayConfigurations(int32_t max_frame_interval_ns,
+                                                 std::vector<DisplayConfiguration> *out_configs) {
   out_configs->clear();
   out_configs->reserve(variable_config_map_.size());
+
+  const bool arr_vrr_enabled = IsArrVrrEnabled();
+  uint32_t max_fps = 0;
+  if (arr_vrr_enabled) {
+    for (const auto &[config_id, variable_config] : variable_config_map_) {
+      (void)config_id;
+      max_fps = std::max(max_fps, variable_config.fps);
+    }
+  }
+
   for (const auto &[config_id, variable_config] : variable_config_map_) {
     DisplayConfiguration display_configuration;
     display_configuration.configId = config_id;
@@ -1277,9 +1305,39 @@ HWC3::Error HWCDisplay::GetDisplayConfigurations(std::vector<DisplayConfiguratio
                                  static_cast<float>(variable_config.y_dpi)};
     display_configuration.vsyncPeriod = variable_config.vsync_period_ns;
     display_configuration.configGroup = GetDisplayConfigGroup(variable_config);
+    if (arr_vrr_enabled && max_fps > 0 && variable_config.fps == max_fps &&
+        variable_config.vsync_period_ns > 0) {
+      struct FrameRatePowerHintSpec {
+        int32_t frame_interval_ns;
+        int32_t average_refresh_period_ns;
+      };
+      static constexpr FrameRatePowerHintSpec kLtpoPowerHints[] = {
+          {41666667, 20986359},
+          {50000000, 24950100},
+          {100000000, 33057851},
+          {1000000000, 91324201},
+      };
+      VrrConfig vrr_config;
+      vrr_config.minFrameIntervalNs = static_cast<int32_t>(variable_config.vsync_period_ns);
+      vrr_config.notifyExpectedPresentConfig = std::nullopt;
+      std::vector<std::optional<VrrConfig::FrameIntervalPowerHint>> power_hints;
+      for (const auto &hint : kLtpoPowerHints) {
+        if (max_frame_interval_ns <= 0 || hint.frame_interval_ns <= max_frame_interval_ns) {
+          VrrConfig::FrameIntervalPowerHint entry;
+          entry.frameIntervalNs = hint.frame_interval_ns;
+          entry.averageRefreshPeriodNs = hint.average_refresh_period_ns;
+          power_hints.emplace_back(entry);
+        }
+      }
+      if (!power_hints.empty()) {
+        vrr_config.frameIntervalPowerHints = std::move(power_hints);
+      }
+      display_configuration.vrrConfig = std::move(vrr_config);
+    }
     DLOGI(
-        "GetDisplayConfigurations ConfigId[%d] vsyncPeriod= %d, configGroup= %d",
-        config_id, variable_config.vsync_period_ns, display_configuration.configGroup);
+        "GetDisplayConfigurations ConfigId[%d] vsyncPeriod= %d, configGroup= %d, vrr= %d",
+        config_id, variable_config.vsync_period_ns, display_configuration.configGroup,
+        display_configuration.vrrConfig.has_value());
     out_configs->emplace_back(display_configuration);
   }
   return HWC3::Error::None;

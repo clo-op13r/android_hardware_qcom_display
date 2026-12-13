@@ -773,9 +773,16 @@ HWC3::Error HWCSession::GetDisplayConfigs(Display display, uint32_t *out_num_con
   return CallDisplayFunction(display, &HWCDisplay::GetDisplayConfigs, out_num_configs, out_configs);
 }
 
-HWC3::Error HWCSession::GetDisplayConfigurations(Display display,
+HWC3::Error HWCSession::GetDisplayConfigurations(Display display, int32_t max_frame_interval_ns,
                                                  std::vector<DisplayConfiguration> *out_configs) {
-  return CallDisplayFunction(display, &HWCDisplay::GetDisplayConfigurations, out_configs);
+  return CallDisplayFunction(display, &HWCDisplay::GetDisplayConfigurations, max_frame_interval_ns,
+                             out_configs);
+}
+
+HWC3::Error HWCSession::NotifyExpectedPresent(Display display, int64_t expected_present_time_ns,
+                                              int32_t frame_interval_ns) {
+  return CallDisplayFunction(display, &HWCDisplay::NotifyExpectedPresent,
+                             expected_present_time_ns, frame_interval_ns);
 }
 
 HWC3::Error HWCSession::GetDisplayName(Display display, uint32_t *out_size, char *out_name) {

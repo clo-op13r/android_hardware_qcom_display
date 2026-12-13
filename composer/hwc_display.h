@@ -56,6 +56,7 @@ using HwcAttribute = composer_V3::DisplayAttribute;
 using VsyncPeriodChangeConstraints = composer_V3::VsyncPeriodChangeConstraints;
 using ClientTargetProperty = composer_V3::ClientTargetProperty;
 using DisplayConfiguration = composer_V3::DisplayConfiguration;
+using VrrConfig = composer_V3::VrrConfig;
 using PixelFormat_V3 = aidl::android::hardware::graphics::common::PixelFormat;
 
 typedef uint32_t VsyncPeriodNanos;
@@ -347,7 +348,10 @@ class HWCDisplay : public DisplayEventHandler {
     return HWC3::Error::Unsupported;
   }
   virtual HWC3::Error GetDisplayConfigs(uint32_t *out_num_configs, Config *out_configs);
-  virtual HWC3::Error GetDisplayConfigurations(std::vector<DisplayConfiguration> *outConfigs);
+  virtual HWC3::Error GetDisplayConfigurations(int32_t max_frame_interval_ns,
+                                               std::vector<DisplayConfiguration> *outConfigs);
+  virtual HWC3::Error NotifyExpectedPresent(int64_t expected_present_time_ns,
+                                            int32_t frame_interval_ns);
   virtual HWC3::Error GetDisplayAttribute(Config config, HwcAttribute attribute,
                                           int32_t *out_value);
   virtual HWC3::Error GetClientTargetSupport(uint32_t width, uint32_t height, int32_t format,
@@ -444,6 +448,7 @@ class HWCDisplay : public DisplayEventHandler {
   // Maximum number of layers supported by display manager.
   static const uint32_t kMaxLayerCount = 32;
   static bool mmrm_restricted_;
+  bool IsArrVrrEnabled() const;
   HWCDisplay(CoreInterface *core_intf, BufferAllocator *buffer_allocator, HWCCallbacks *callbacks,
              HWCDisplayEventHandler *event_handler, qService::QService *qservice, DisplayType type,
              Display id, int32_t sdm_id, DisplayClass display_class);

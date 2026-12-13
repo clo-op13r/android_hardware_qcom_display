@@ -247,8 +247,10 @@ class HWCSession : public HWCUEvent,
   HWC3::Error GetDisplayType(Display display, int32_t *out_type);
   HWC3::Error GetDisplayAttribute(Display display, Config config, HwcAttribute attribute,
                                   int32_t *out_value);
-  HWC3::Error GetDisplayConfigurations(Display display,
+  HWC3::Error GetDisplayConfigurations(Display display, int32_t max_frame_interval_ns,
                                        std::vector<DisplayConfiguration> *out_configs);
+  HWC3::Error NotifyExpectedPresent(Display display, int64_t expected_present_time_ns,
+                                    int32_t frame_interval_ns);
   HWC3::Error GetActiveConfig(Display display, Config *out_config);
   HWC3::Error GetColorModes(Display display, uint32_t *out_num_modes,
                             int32_t /*ColorMode*/ *int_out_modes);
