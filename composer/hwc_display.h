@@ -348,10 +348,7 @@ class HWCDisplay : public DisplayEventHandler {
     return HWC3::Error::Unsupported;
   }
   virtual HWC3::Error GetDisplayConfigs(uint32_t *out_num_configs, Config *out_configs);
-  virtual HWC3::Error GetDisplayConfigurations(int32_t max_frame_interval_ns,
-                                               std::vector<DisplayConfiguration> *outConfigs);
-  virtual HWC3::Error NotifyExpectedPresent(int64_t expected_present_time_ns,
-                                            int32_t frame_interval_ns);
+  virtual HWC3::Error GetDisplayConfigurations(std::vector<DisplayConfiguration> *out_configs);
   virtual HWC3::Error GetDisplayAttribute(Config config, HwcAttribute attribute,
                                           int32_t *out_value);
   virtual HWC3::Error GetClientTargetSupport(uint32_t width, uint32_t height, int32_t format,
@@ -489,7 +486,7 @@ class HWCDisplay : public DisplayEventHandler {
   virtual void GetUnderScanConfig() {}
   int32_t SetClientTargetDataSpace(int32_t dataspace);
   int SetFrameBufferConfig(uint32_t x_pixels, uint32_t y_pixels);
-  int32_t GetDisplayConfigGroup(DisplayConfigGroupInfo variable_config);
+  int32_t GetDisplayConfigGroup(Config config_id, const DisplayConfigGroupInfo &variable_config);
   HWC3::Error GetVsyncPeriodByActiveConfig(VsyncPeriodNanos *vsync_period);
   bool GetTransientVsyncPeriod(VsyncPeriodNanos *vsync_period);
   std::tuple<int64_t, int64_t> RequestActiveConfigChange(Config config,
