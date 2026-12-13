@@ -1254,7 +1254,7 @@ HWC3::Error HWCDisplay::GetDisplayAttribute(Config config, HwcAttribute attribut
       *out_value = INT32(variable_config.y_dpi * 1000.0f);
       break;
     case HwcAttribute::CONFIG_GROUP:
-      *out_value = GetDisplayConfigGroup(variable_config);
+      *out_value = GetDisplayConfigGroup(config, variable_config);
       break;
     default:
       DLOGW("Spurious attribute type = %s", composer_V3::toString(attribute).c_str());
@@ -1265,9 +1265,33 @@ HWC3::Error HWCDisplay::GetDisplayAttribute(Config config, HwcAttribute attribut
   return HWC3::Error::None;
 }
 
+bool HWCDisplay::IsArrVrrEnabled() const {
+  if (type_ != kBuiltIn || !is_cmd_mode_ || variable_config_map_.empty()) {
+    return false;
+  }
+  int enabled = 0;
+  HWCDebugHandler::Get()->GetProperty("vendor.display.enable_arr_vrr", &enabled);
+  if (enabled != 1) {
+    return false;
+  }
+
+  // AA577 supports idle self-refresh independently of the DPU VSync clock.
+  // Advertise ARR only when every published timing belongs to that panel's
+  // validated set. The composer must not mix ARR and fixed-rate configurations.
+  return std::all_of(variable_config_map_.begin(), variable_config_map_.end(),
+                     [](const auto &entry) {
+                       const auto &mode = entry.second;
+                       return mode.x_pixels == 1264 && mode.y_pixels == 2780 &&
+                              mode.vsync_period_ns > 0 &&
+                              (mode.fps == 60 || mode.fps == 90 || mode.fps == 120);
+                     });
+}
+
 HWC3::Error HWCDisplay::GetDisplayConfigurations(std::vector<DisplayConfiguration> *out_configs) {
   out_configs->clear();
   out_configs->reserve(variable_config_map_.size());
+
+  const bool arr_enabled = IsArrVrrEnabled();
   for (const auto &[config_id, variable_config] : variable_config_map_) {
     DisplayConfiguration display_configuration;
     display_configuration.configId = config_id;
@@ -1276,10 +1300,18 @@ HWC3::Error HWCDisplay::GetDisplayConfigurations(std::vector<DisplayConfiguratio
     display_configuration.dpi = {static_cast<float>(variable_config.x_dpi),
                                  static_cast<float>(variable_config.y_dpi)};
     display_configuration.vsyncPeriod = variable_config.vsync_period_ns;
-    display_configuration.configGroup = GetDisplayConfigGroup(variable_config);
+    display_configuration.configGroup =
+        arr_enabled ? INT32(config_id) : GetDisplayConfigGroup(config_id, variable_config);
+    if (arr_enabled) {
+      // The panel adapts to commits without advance notice. Keep the hardware
+      // VSync period and fastest present interval at the mode's nominal rate.
+      VrrConfig config;
+      config.minFrameIntervalNs = display_configuration.vsyncPeriod;
+      display_configuration.vrrConfig = std::move(config);
+    }
     DLOGI(
-        "GetDisplayConfigurations ConfigId[%d] vsyncPeriod= %d, configGroup= %d",
-        config_id, variable_config.vsync_period_ns, display_configuration.configGroup);
+        "GetDisplayConfigurations ConfigId[%d] vsyncPeriod= %d, configGroup= %d, vrr= %d",
+        config_id, variable_config.vsync_period_ns, display_configuration.configGroup, arr_enabled);
     out_configs->emplace_back(display_configuration);
   }
   return HWC3::Error::None;
@@ -2968,7 +3000,12 @@ void HWCDisplay::UpdateActiveConfig() {
   pending_config_ = false;
 }
 
-int32_t HWCDisplay::GetDisplayConfigGroup(DisplayConfigGroupInfo variable_config) {
+int32_t HWCDisplay::GetDisplayConfigGroup(Config config_id,
+                                          const DisplayConfigGroupInfo &variable_config) {
+  if (IsArrVrrEnabled()) {
+    return INT32(config_id);
+  }
+
   for (auto &config : variable_config_map_) {
     DisplayConfigGroupInfo const &group_info = config.second;
     if (group_info == variable_config) {
@@ -3188,10 +3225,13 @@ bool HWCDisplay::IsSameGroup(Config config_id1, Config config_id2) {
     return false;
   }
 
+  if (IsArrVrrEnabled()) {
+    return config_id1 == config_id2;
+  }
+
   const DisplayConfigGroupInfo &config_group1 = variable_config1->second;
   const DisplayConfigGroupInfo &config_group2 = variable_config2->second;
-
-  return (config_group1 == config_group2);
+  return config_group1 == config_group2;
 }
 
 bool HWCDisplay::AllowSeamless(Config config) {

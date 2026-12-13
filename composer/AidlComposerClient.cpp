@@ -289,8 +289,7 @@ ScopedAStatus AidlComposerClient::getDisplayConfigurations(
 ScopedAStatus AidlComposerClient::notifyExpectedPresent(
     int64_t displayId, const ClockMonotonicTimestamp &expectedPresentTime,
     int32_t frameIntervalNs) {
-  Error error = Error::Unsupported;
-  return TO_BINDER_STATUS(INT32(error));
+  return TO_BINDER_STATUS(INT32(Error::Unsupported));
 }
 
 ScopedAStatus AidlComposerClient::getDisplayCapabilities(
