@@ -1,5 +1,5 @@
 # Display product definitions
-DISPLAY_HAL_DIR := hardware/qcom-caf/sm8650/display
+DISPLAY_HAL_DIR := hardware/qcom/display
 
 include $(DISPLAY_HAL_DIR)/config/display-modules.mk
 PRODUCT_PACKAGES += $(DISPLAY_MODULES_HARDWARE)
@@ -13,7 +13,7 @@ ifeq (,$(wildcard $(QCPATH)/display-prebuilts-noship))
     PRODUCT_COPY_FILES += $(DISPLAY_HAL_DIR)/config/clstc_config_library.xml:$(TARGET_COPY_OUT_VENDOR)/etc/clstc_config_library.xml
 endif
 else
-PRODUCT_COPY_FILES += hardware/qcom/display/config/clstc_config_library.xml:$(TARGET_COPY_OUT_VENDOR)/etc/clstc_config_library.xml
+PRODUCT_COPY_FILES += $(DISPLAY_HAL_DIR)/config/clstc_config_library.xml:$(TARGET_COPY_OUT_VENDOR)/etc/clstc_config_library.xml
 endif
 
 #QDCM calibration json file for r66451 panel
@@ -68,7 +68,7 @@ PRODUCT_COPY_FILES += $(DISPLAY_HAL_DIR)/config/display_id_sample.xml:$(TARGET_C
 PRODUCT_COPY_FILES += $(DISPLAY_HAL_DIR)/config/display_id_sample.xml:$(TARGET_COPY_OUT_VENDOR)/etc/displayconfig/display_id_4630947039571902850.xml
 
 #SDR Dimming config file for sy103, display id is 4630946268659918978
-PRODUCT_COPY_FILES += hardware/qcom/display/config/display_id_sample.xml:$(TARGET_COPY_OUT_VENDOR)/etc/displayconfig/display_id_4630946268659918978.xml
+PRODUCT_COPY_FILES += $(DISPLAY_HAL_DIR)/config/display_id_sample.xml:$(TARGET_COPY_OUT_VENDOR)/etc/displayconfig/display_id_4630946268659918978.xml
 
 #Perf hint threshold xml file
 PRODUCT_COPY_FILES += $(DISPLAY_HAL_DIR)/config/perf_hint_threshold.xml:$(TARGET_COPY_OUT_VENDOR)/etc/display/perf_hint_threshold.xml
